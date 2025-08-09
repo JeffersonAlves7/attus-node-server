@@ -15,7 +15,7 @@ export class GiroService {
     return !this.updating;
   }
 
-  @Cron('*/10 * * * *') 
+  @Cron('*/10 * * * *')
   async atualizarGiroEmLotes() {
     this.updating = true;
 
@@ -75,10 +75,18 @@ export class GiroService {
           }
         }
 
-        await this.prisma.products.update({
-          where: { ID: produto.ID },
-          data: { giro_percentual: giro },
-        });
+        if (giro < 0) {
+          giro = Math.abs(giro);
+        }
+
+        try {
+          await this.prisma.products.update({
+            where: { ID: produto.ID },
+            data: { giro_percentual: giro },
+          });
+        } catch (e) {
+          console.error('Erro aqui!');
+        }
       }
 
       this.logger.log(
