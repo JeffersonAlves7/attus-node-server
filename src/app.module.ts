@@ -9,6 +9,6 @@ import { GiroController } from './giro/giro.controller';
 @Module({
   imports: [ScheduleModule.forRoot()],
   controllers: [AppController, GiroController],
-  providers: [AppService, PrismaService, GiroService],
+  providers: [PrismaService, AppService, GiroService],
 })
-export class AppModule {}
+export class AppModule { }

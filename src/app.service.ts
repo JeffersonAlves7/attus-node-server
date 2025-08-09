@@ -11,7 +11,7 @@ interface Pageable {
 
 @Injectable()
 export class AppService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async getProductsWithDaysAndGiro({
     page,
@@ -235,10 +235,12 @@ export class AppService {
     alerta,
     orderBy,
     orderType,
+    galpaoId
   }: {
     code?: string;
     importer?: string;
     alerta?: number;
+    galpaoId: number
   } & Pageable) {
     if (!page) page = 1;
     if (!limit) limit = 20;
@@ -256,6 +258,7 @@ export class AppService {
       }),
       products_in_container: {
         some: {
+          to_stock: galpaoId,
           in_stock: true,
         },
       },
@@ -290,7 +293,7 @@ export class AppService {
       },
       where: {
         product_ID: { in: filteredProductIds },
-        stock_ID: 1, // Filtra apenas para o galpão
+        stock_ID: galpaoId, // Filtra apenas para o galpão
       },
     });
 
@@ -343,7 +346,7 @@ export class AppService {
     for (let product of products) {
       // Encontra o estoque específico do galpão (stock_ID = 1)
       const galpaoStock = product.quantity_in_stock.find(
-        (v) => v.stock_ID === 1,
+        (v) => v.stock_ID === galpaoId,
       );
       const saldoAtualGalpao = galpaoStock ? galpaoStock.quantity : 0; // Garante que é 0 se não encontrado
 
@@ -713,9 +716,9 @@ export class AppService {
       orderBy: orderByClause,
       include: {
         quantity_in_stock: {
-          where: {
-            OR: [{ stock_ID: 1 }, { stock_ID: 2 }],
-          },
+          // where: {
+          //   OR: [{ stock_ID: 1 }, { stock_ID: 2 }],
+          // },
           select: { quantity: true, stock_ID: true },
         },
         products_in_container: {
@@ -781,10 +784,10 @@ export class AppService {
     productID: number,
     startDate: string,
     endDate: string,
-  ): Promise<{ 1: number; 2: number }> {
+  ): Promise<{ 1: number; 2: number, 3: number }> {
     if (typeof productID !== 'number' || productID <= 0) {
       console.error('Invalid product ID provided to getProductSales.');
-      return { 1: 0, 2: 0 };
+      return { 1: 0, 2: 0, 3: 0 };
     }
 
     const product = await this.prisma.products.findUnique({
@@ -793,7 +796,7 @@ export class AppService {
       },
     });
 
-    if (!product) return { 1: 0, 2: 0 };
+    if (!product) return { 1: 0, 2: 0, 3: 0 };
 
     const startOfDay = new Date(startDate);
     startOfDay.setUTCHours(0, 0, 0, 0);
@@ -817,15 +820,15 @@ export class AppService {
       },
     });
 
-    return sales.reduce<{ 1: number; 2: number }>(
+    return sales.reduce<{ 1: number; 2: number, 3: number }>(
       (previous, current) => {
-        if (current.from_stock_ID === 1 || current.from_stock_ID === 2) {
+        if (current.from_stock_ID && current.from_stock_ID > 0) {
           previous[current.from_stock_ID] += current.quantity;
         }
 
         return previous;
       },
-      { 1: 0, 2: 0 },
+      { 1: 0, 2: 0, 3: 0 },
     );
   }
 }

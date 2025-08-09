@@ -3,7 +3,7 @@ import { AppService } from './app.service';
 
 @Controller()
 export class AppController {
-  constructor(private readonly appService: AppService) {}
+  constructor(private readonly appService: AppService) { }
 
   @Get('products')
   products(
@@ -158,7 +158,7 @@ export class AppController {
     @Query('code') code?: string,
     @Query('orderType') orderType?: string,
   ) {
-    if (stock == '1' || stock == 'galpao') {
+    if (stock == "1" || stock == "3") {
       return this.appService.getProductsWithDaysGalpao({
         alerta: alerta,
         limit: limit,
@@ -169,9 +169,11 @@ export class AppController {
           (orderType && orderType == 'desc') || orderType == 'asc'
             ? orderType
             : 'desc',
+        galpaoId: Number(stock)
       });
     }
-    if (stock == '2' || stock == 'loja') {
+
+    if (stock == '2') {
       return this.appService.getProductsWithDaysLoja({
         alerta: alerta,
         limit: limit,

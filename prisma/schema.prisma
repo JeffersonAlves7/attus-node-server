@@ -67,6 +67,7 @@ model ProductsInContainer {
   quantity          Int       @default(0)
   quantity_expected Int?
   in_stock          Boolean?  @default(true)
+  to_stock          Int
   departure_date    DateTime? @db.Date
   arrival_date      DateTime? @db.Date
   created_at        DateTime  @default(now()) @db.DateTime(0)
