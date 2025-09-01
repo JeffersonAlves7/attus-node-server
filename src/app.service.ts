@@ -11,7 +11,7 @@ interface Pageable {
 
 @Injectable()
 export class AppService {
-  constructor(private prisma: PrismaService) { }
+  constructor(private prisma: PrismaService) {}
 
   async getProductsWithDaysAndGiro({
     page,
@@ -235,12 +235,12 @@ export class AppService {
     alerta,
     orderBy,
     orderType,
-    galpaoId
+    galpaoId,
   }: {
     code?: string;
     importer?: string;
     alerta?: number;
-    galpaoId: number
+    galpaoId: number;
   } & Pageable) {
     if (!page) page = 1;
     if (!limit) limit = 20;
@@ -702,6 +702,9 @@ export class AppService {
         quantity_in_stock: {
           some: {
             stock_ID: 1,
+            quantity: {
+              gt: 0,
+            },
           },
         },
         products_in_container: {
@@ -784,7 +787,7 @@ export class AppService {
     productID: number,
     startDate: string,
     endDate: string,
-  ): Promise<{ 1: number; 2: number, 3: number }> {
+  ): Promise<{ 1: number; 2: number; 3: number }> {
     if (typeof productID !== 'number' || productID <= 0) {
       console.error('Invalid product ID provided to getProductSales.');
       return { 1: 0, 2: 0, 3: 0 };
@@ -820,7 +823,7 @@ export class AppService {
       },
     });
 
-    return sales.reduce<{ 1: number; 2: number, 3: number }>(
+    return sales.reduce<{ 1: number; 2: number; 3: number }>(
       (previous, current) => {
         if (current.from_stock_ID && current.from_stock_ID > 0) {
           previous[current.from_stock_ID] += current.quantity;
