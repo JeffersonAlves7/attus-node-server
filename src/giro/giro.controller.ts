@@ -1,6 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { AccessGuard } from '../access.guard';
+import { Controller, Get, UseGuards } from '@nestjs/common';
 import { GiroService } from './giro.service';
 
+@UseGuards(AccessGuard)
 @Controller('giro')
 export class GiroController {
   constructor(private giroService: GiroService) {}

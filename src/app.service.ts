@@ -14,6 +14,7 @@ export class AppService {
   constructor(private prisma: PrismaService) {}
 
   async getProductsWithDaysAndGiro({
+    stockIds,
     page,
     limit,
     importer,
@@ -24,6 +25,7 @@ export class AppService {
     orderBy, // Recebe o campo de ordenação
     orderType, // Recebe o tipo de ordenação
   }: {
+    stockIds?: number[] | null;
     code?: string;
     importer?: string;
     alerta?: number;
@@ -39,6 +41,8 @@ export class AppService {
     if (typeof giroMin === 'number') giroFilter.gte = giroMin;
     if (typeof giroMax === 'number') giroFilter.lte = giroMax;
 
+    const stockFilter = stockIds ? { stock_ID: { in: stockIds } } : {};
+    const entryFilter = stockIds ? { to_stock: { in: stockIds } } : {};
     const whereClause: any = {
       is_active: true,
       ...(importer && {
@@ -52,11 +56,9 @@ export class AppService {
       ...(Object.keys(giroFilter).length > 0 && {
         giro_percentual: giroFilter,
       }),
-      products_in_container: {
-        some: {
-          in_stock: true,
-        },
-      },
+      ...(stockIds
+        ? { quantity_in_stock: { some: stockFilter } }
+        : { products_in_container: { some: { in_stock: true } } }),
     };
 
     // Construindo a cláusula de ordenação dinamicamente
@@ -81,6 +83,7 @@ export class AppService {
         quantity: true, // Soma das quantidades de estoque
       },
       where: {
+        ...stockFilter,
         product_ID: {
           in: (
             await this.prisma.products.findMany({
@@ -120,6 +123,7 @@ export class AppService {
       orderBy: orderByClause, // Usa a cláusula de ordenação dinâmica
       include: {
         quantity_in_stock: {
+          where: stockFilter,
           orderBy: {
             ID: 'desc',
           },
@@ -141,13 +145,15 @@ export class AppService {
       await this.prisma.quantityInStock.aggregate({
         _sum: { quantity: true },
         where: {
-          product_ID: { in: filteredProductIds },
+          ...stockFilter,
+        product_ID: { in: filteredProductIds },
         },
       });
     const totalQuantityInStock = totalQuantityInStockResult._sum.quantity || 0;
 
     // 8. Continua o processamento para montar entry, containers e alerta
     for (let product of products) {
+      if (stockIds) product.giro_percentual = null;
       const galpaoStock = product.quantity_in_stock.reduce(
         (prev, current) => ({
           quantity: (prev.quantity ?? 0) + current.quantity,
@@ -160,7 +166,7 @@ export class AppService {
       const saldoAtualGalpao = galpaoStock.quantity;
 
       let galpaoEntries = await this.prisma.productsInContainer.findMany({
-        where: { product_ID: product.ID, in_stock: true },
+        where: { product_ID: product.ID, in_stock: true, ...entryFilter },
         ...(saldoAtualGalpao === 0 ? { take: 1 } : {}),
         orderBy: { ID: 'desc' },
       });
@@ -228,6 +234,7 @@ export class AppService {
   }
 
   async getProductsWithDaysGalpao({
+    restricted,
     page,
     limit,
     importer,
@@ -237,6 +244,7 @@ export class AppService {
     orderType,
     galpaoId,
   }: {
+    restricted?: boolean;
     code?: string;
     importer?: string;
     alerta?: number;
@@ -335,6 +343,7 @@ export class AppService {
       orderBy: orderByClause, // Usa a cláusula de ordenação
       include: {
         quantity_in_stock: {
+          where: { stock_ID: galpaoId },
           orderBy: {
             ID: 'desc',
           },
@@ -344,6 +353,7 @@ export class AppService {
 
     // 7. Continua o processamento para montar entry, containers e alerta
     for (let product of products) {
+      if (restricted) product.giro_percentual = null;
       // Encontra o estoque específico do galpão (stock_ID = 1)
       const galpaoStock = product.quantity_in_stock.find(
         (v) => v.stock_ID === galpaoId,
@@ -351,7 +361,7 @@ export class AppService {
       const saldoAtualGalpao = galpaoStock ? galpaoStock.quantity : 0; // Garante que é 0 se não encontrado
 
       const galpaoEntries = await this.prisma.productsInContainer.findMany({
-        where: { product_ID: product.ID, in_stock: true },
+        where: { product_ID: product.ID, in_stock: true, to_stock: galpaoId },
         ...(saldoAtualGalpao === 0 ? { take: 1 } : {}),
         orderBy: { ID: 'desc' },
       });
@@ -418,6 +428,7 @@ export class AppService {
   }
 
   async getProductsWithDaysLoja({
+    restricted,
     page,
     limit,
     importer,
@@ -426,6 +437,7 @@ export class AppService {
     orderBy,
     orderType,
   }: {
+    restricted?: boolean;
     code?: string;
     importer?: string;
     alerta?: number;
@@ -542,6 +554,7 @@ export class AppService {
       orderBy: orderByClause, // Usa a cláusula de ordenação
       include: {
         quantity_in_stock: {
+          where: { stock_ID: 2 },
           orderBy: {
             ID: 'desc',
           },
@@ -551,6 +564,7 @@ export class AppService {
 
     // 11. Processar produtos para adicionar entradas, containers e alertas
     for (let product of products) {
+      if (restricted) product.giro_percentual = null;
       // Encontra o estoque específico da loja (stock_ID = 2)
       const lojaStock = product.quantity_in_stock.find((v) => v.stock_ID === 2);
       const saldoAtualLoja = lojaStock ? lojaStock.quantity : 0; // Garante que é 0 se não encontrado
@@ -560,7 +574,7 @@ export class AppService {
         where: {
           product_ID: product.ID,
           type_ID: 3, // Tipo de transação para a loja
-          from_stock_ID: 1, // Estoque de origem
+          ...(restricted ? {} : { from_stock_ID: 1 }), // Estoque de origem
           to_stock_ID: 2, // Estoque de destino (loja)
         },
         ...(saldoAtualLoja === 0 ? { take: 1 } : {}),
@@ -787,7 +801,8 @@ export class AppService {
     productID: number,
     startDate: string,
     endDate: string,
-  ): Promise<{ 1: number; 2: number; 3: number }> {
+    stockIds?: number[] | null,
+  ): Promise<Record<number, number>> {
     if (typeof productID !== 'number' || productID <= 0) {
       console.error('Invalid product ID provided to getProductSales.');
       return { 1: 0, 2: 0, 3: 0 };
@@ -796,6 +811,7 @@ export class AppService {
     const product = await this.prisma.products.findUnique({
       where: {
         ID: productID,
+        ...(stockIds && { quantity_in_stock: { some: { stock_ID: { in: stockIds } } } }),
       },
     });
 
@@ -810,6 +826,7 @@ export class AppService {
     const sales = await this.prisma.transaction.findMany({
       where: {
         product_ID: product.ID,
+        ...(stockIds && { from_stock_ID: { in: stockIds }, to_stock_ID: null }),
         type_ID: 2, // Tipo de transacao de SAIDA
         created_at: {
           gte: startOfDay,
@@ -823,10 +840,10 @@ export class AppService {
       },
     });
 
-    return sales.reduce<{ 1: number; 2: number; 3: number }>(
+    return sales.reduce<Record<number, number>>(
       (previous, current) => {
         if (current.from_stock_ID && current.from_stock_ID > 0) {
-          previous[current.from_stock_ID] += current.quantity;
+          previous[current.from_stock_ID] = (previous[current.from_stock_ID] ?? 0) + current.quantity;
         }
 
         return previous;

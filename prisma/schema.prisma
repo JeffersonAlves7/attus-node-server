@@ -9,6 +9,7 @@ datasource db {
 }
 
 model Controllers {
+  users UserSector[]
   ID   Int    @id @default(autoincrement())
   name String @db.VarChar(255)
 
@@ -24,6 +25,7 @@ model LoteContainer {
 }
 
 model PermissionGroups {
+  role_code String? @unique @db.VarChar(24)
   ID   Int    @id @default(autoincrement())
   name String @db.VarChar(255)
 
@@ -113,6 +115,7 @@ model Reserves {
 }
 
 model Stocks {
+  users UserStock[]
   ID   Int    @id @default(autoincrement())
   name String @unique(map: "name") @db.VarChar(15)
 
@@ -186,6 +189,9 @@ model Transference {
 }
 
 model User {
+  scoped Boolean @default(false)
+  sectors UserSector[]
+  stocks UserStock[]
   ID       Int      @id @default(autoincrement())
   username String   @unique(map: "username") @db.VarChar(30)
   email    String?  @unique(map: "email") @db.VarChar(255)
@@ -195,4 +201,26 @@ model User {
 
   @@index([group_ID], map: "group_ID")
   @@map("users")
+}
+
+model UserSector {
+  user_ID Int
+  controller_ID Int
+  user User @relation(fields: [user_ID], references: [ID], onDelete: Cascade)
+  controller Controllers @relation(fields: [controller_ID], references: [ID], onDelete: Cascade)
+
+  @@id([user_ID, controller_ID])
+  @@index([controller_ID])
+  @@map("user_sectors")
+}
+
+model UserStock {
+  user_ID Int
+  stock_ID Int
+  user User @relation(fields: [user_ID], references: [ID], onDelete: Cascade)
+  stock Stocks @relation(fields: [stock_ID], references: [ID], onDelete: Cascade)
+
+  @@id([user_ID, stock_ID])
+  @@index([stock_ID])
+  @@map("user_stocks")
 }

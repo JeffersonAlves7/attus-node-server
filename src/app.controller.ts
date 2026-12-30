@@ -1,12 +1,15 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { AccessGuard, AccessRequest } from './access.guard';
+import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { AppService } from './app.service';
 
+@UseGuards(AccessGuard)
 @Controller()
 export class AppController {
   constructor(private readonly appService: AppService) { }
 
   @Get('products')
   products(
+    @Req() request: AccessRequest,
     @Query('page', {
       transform(value) {
         if (!value) return 1;
@@ -53,6 +56,7 @@ export class AppController {
     @Query('orderType') orderType?: string,
   ) {
     return this.appService.getProductsWithDaysAndGiro({
+      stockIds: request.stockIds,
       page,
       limit,
       code,
@@ -123,6 +127,7 @@ export class AppController {
 
   @Get('products/:stock')
   productsByStock(
+    @Req() request: AccessRequest,
     @Param('stock', {
       transform(value, metadata) {
         return value.toLowerCase();
@@ -158,7 +163,7 @@ export class AppController {
     @Query('code') code?: string,
     @Query('orderType') orderType?: string,
   ) {
-    if (stock == "1" || stock == "3") {
+    if (stock !== "2") {
       return this.appService.getProductsWithDaysGalpao({
         alerta: alerta,
         limit: limit,
@@ -169,12 +174,14 @@ export class AppController {
           (orderType && orderType == 'desc') || orderType == 'asc'
             ? orderType
             : 'desc',
-        galpaoId: Number(stock)
+        galpaoId: Number(stock),
+        restricted: request.stockIds !== null,
       });
     }
 
     if (stock == '2') {
       return this.appService.getProductsWithDaysLoja({
+        restricted: request.stockIds !== null,
         alerta: alerta,
         limit: limit,
         page: page,
@@ -190,6 +197,7 @@ export class AppController {
 
   @Get('product/:id/sales')
   productSales(
+    @Req() request: AccessRequest,
     @Param('id')
     id: string,
 
@@ -218,6 +226,7 @@ export class AppController {
       Number.parseInt(id),
       startDate,
       endDate,
+      request.stockIds,
     );
   }
 }
